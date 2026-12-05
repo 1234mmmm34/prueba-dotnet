@@ -154,10 +154,7 @@ Las fechas se calculan relativas al momento en que corre el script, así que sie
 - **Contrato vigente:** `StartDate <= hoy` y (`EndDate` es nulo o `EndDate >= hoy`). El último día del contrato cuenta como vigente.
 - **Fechas en UTC:** todas las fechas y horas se guardan y se devuelven en UTC. "Hoy", para los contratos, es la fecha UTC.
 - **Categoría de la solicitud:** el enunciado no define sus valores; se usan los mismos que la especialidad del técnico (Plomería, Electricidad, General).
-- **Visitas:** solo se registran en solicitudes `Asignada` o `EnProgreso`. El técnico de la visita es el asignado a la solicitud, por eso no se envía en el body. La fecha no puede ser anterior a la creación de la solicitud ni estar en el futuro. Registrar una visita no cambia el estado de la solicitud.
-- **`technicianId` al cambiar de estado:** solo se toma en cuenta al pasar a `Asignada`; en cualquier otro estado se ignora.
 - **Reporte por edificio:** devuelve un conteo por cada estado (`Abierta`, `Asignada`, `EnProgreso`, `Cerrada`, `Cancelada`) en lugar de solo "abiertas" y "cerradas", para no perder detalle. Las solicitudes se filtran por fecha de creación y las visitas por fecha de visita. El tiempo promedio de resolución considera solo las solicitudes cerradas. Sin fechas, el reporte cubre todo el historial.
-- **Reporte por técnico:** "costo acumulado" es el total histórico de las visitas del técnico. "Ordenado por carga" significa por solicitudes activas, luego por visitas del último mes y al final por nombre.
 - **Traslapes de visitas:** no se valida que un técnico tenga dos visitas al mismo tiempo, porque el modelo no incluye la duración de la visita. Ver DECISIONES.md.
 
 ## Estructura
