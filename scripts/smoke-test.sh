@@ -111,7 +111,7 @@ check "EnProgreso -> Cerrada sin visitas" 409
 echo
 echo "Visitas (regla 6)"
 
-NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+NOW=$(date -u -d "+1 minute" +%Y-%m-%dT%H:%M:%SZ)
 
 call POST "/api/maintenance-requests/$REQUEST_ID/visits" "{\"visitDate\": \"$NOW\", \"notes\": \"Costo negativo\", \"cost\": -10}"
 check "Visita con costo negativo" 400
