@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Compilar y pruebas unitarias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restaurar paquetes
+        run: dotnet restore MaintenanceApi.sln
+
+      - name: Compilar
+        run: dotnet build MaintenanceApi.sln --configuration Release --no-restore
+
+      - name: Pruebas unitarias
+        run: dotnet test MaintenanceApi.sln --configuration Release --no-build --verbosity normal
+
+  end-to-end:
+    name: Pruebas de punta a punta con Docker Compose
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Levantar SQL Server y la API
+        run: docker compose up -d --build
+
+      - name: Esperar a que la API responda
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -sf http://localhost:5000/openapi/v1.json > /dev/null; then
+              echo "API disponible"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "La API no respondió a tiempo"
+          exit 1
+
+      - name: Ejecutar pruebas de punta a punta
+        run: bash scripts/smoke-test.sh http://localhost:5000
+
+      - name: Logs de los contenedores
+        if: failure()
+        run: docker compose logs
+
+      - name: Apagar contenedores
+        if: always()
+        run: docker compose down -v
