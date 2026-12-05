@@ -117,20 +117,6 @@ El inquilino con contrato vigente en una unidad se puede ver en `GET /api/proper
 | `GET` | `/api/reports/properties-summary?from=&to=` | Por edificio: solicitudes por estado, tiempo promedio de resolución y costo de visitas en el rango. |
 | `GET` | `/api/reports/technicians-workload` | Por técnico activo: solicitudes activas, visitas del último mes y costo acumulado. |
 
-### Errores
-
-Todos los errores responden con el formato estándar `ProblemDetails` (RFC 9457):
-
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-  "title": "Regla de negocio no cumplida",
-  "status": 409,
-  "detail": "No se puede cerrar una solicitud sin visitas registradas.",
-  "instance": "/api/maintenance-requests/12/status",
-  "traceId": "0HNQ..."
-}
-```
 
 | Código | Cuándo |
 |---|---|
