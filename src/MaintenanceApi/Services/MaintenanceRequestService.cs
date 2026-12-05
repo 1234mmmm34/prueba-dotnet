@@ -60,11 +60,6 @@ public class MaintenanceRequestService(
     {
         var target = dto.Status!.Value;
 
-        if (dto.TechnicianId is not null && target != RequestStatus.Asignada)
-        {
-            throw new InvalidRequestException("technicianId solo se envía al cambiar el estado a 'Asignada'.");
-        }
-
         if (dto.TechnicianId is null && target == RequestStatus.Asignada)
         {
             throw new InvalidRequestException("Para asignar la solicitud se requiere technicianId.");
@@ -74,7 +69,7 @@ public class MaintenanceRequestService(
             ?? throw new NotFoundException($"No existe la solicitud {id}.");
 
         Technician? technician = null;
-        if (dto.TechnicianId is int technicianId)
+        if (target == RequestStatus.Asignada && dto.TechnicianId is int technicianId)
         {
             technician = await db.Technicians.FirstOrDefaultAsync(t => t.Id == technicianId)
                 ?? throw new NotFoundException($"No existe el técnico {technicianId}.");

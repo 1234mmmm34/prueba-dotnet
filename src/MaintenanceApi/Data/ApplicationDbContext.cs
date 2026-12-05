@@ -37,5 +37,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         configurationBuilder.Properties<RequestPriority>().HaveConversion<SpanishEnumConverter<RequestPriority>>().HaveMaxLength(10);
         configurationBuilder.Properties<RequestStatus>().HaveConversion<SpanishEnumConverter<RequestStatus>>().HaveMaxLength(15);
         configurationBuilder.Properties<decimal>().HavePrecision(12, 2);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
     }
 }
