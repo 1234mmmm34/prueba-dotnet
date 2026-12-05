@@ -19,8 +19,22 @@ services:
       retries: 12
       start_period: 30s
 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ConnectionStrings__Default: "Server=db,1433;Database=MaintenanceDb;User Id=sa;Password=${DB_PASSWORD:-Dev_Passw0rd_2026};TrustServerCertificate=True"
+    ports:
+      - "${API_PORT:-5000}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
   dev:
     image: mcr.microsoft.com/dotnet/sdk:10.0
+    profiles: ["dev"]
     working_dir: /workspace
     command: sleep infinity
     environment:
