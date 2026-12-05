@@ -1,158 +1,179 @@
-# Prueba técnica — .NET Developer
+# API de mantenimiento de edificios en renta
 
-Construye una API de punta a punta: modelo de datos, base de datos, datos de prueba y consultas que crucen varias tablas. Se evalúan el criterio, la claridad del código y la justificación de las decisiones.
+API REST en .NET 10 y SQL Server 2022 para administrar edificios, unidades, contratos, técnicos y solicitudes de mantenimiento con sus visitas.
 
-- **Stack obligatorio:** C# y .NET 10 (LTS), SQL Server 2022 o 2025 (compatible con Azure SQL).
-- **Sobre .NET Framework:** la prueba es en .NET moderno, la plataforma vigente para proyectos nuevos. El lenguaje y los conceptos son los mismos que en .NET Framework.
-- **Tiempo estimado:** 4 a 6 horas. El plazo de entrega te lo indica el equipo de reclutamiento.
-- **Punto de partida:** crea tu repositorio con **Use this template** en GitHub. Incluye este enunciado y el entorno Docker.
-- **Entrega:** el link a tu repositorio público.
+El enunciado original de la prueba está en [ENUNCIADO.md](ENUNCIADO.md). Las decisiones técnicas y su justificación están en [DECISIONES.md](DECISIONES.md).
 
----
+## Cómo correrlo
 
-## Contexto
-
-Una empresa administra edificios en renta. Cada edificio tiene varias unidades (departamentos o locales) y cada unidad puede tener un inquilino con contrato vigente. Los inquilinos reportan problemas de mantenimiento (una fuga, una puerta rota, una falla eléctrica) y la empresa asigna técnicos que visitan la unidad hasta resolverlos.
-
-Hoy todo se lleva en hojas de cálculo. Necesitan una API que sirva de base para el sistema.
-
-## Modelo de datos
-
-Este es el modelo mínimo. Puedes agregar columnas, tablas, índices o restricciones si lo justificas.
-
-| Entidad | Descripción | Campos mínimos |
-| --- | --- | --- |
-| **Edificio** (`Property`) | Inmueble administrado | nombre, dirección, ciudad |
-| **Unidad** (`Unit`) | Departamento o local dentro de un edificio | edificio, número, piso, tipo (`Departamento`, `Local`) |
-| **Inquilino** (`Tenant`) | Persona que renta | nombre completo, email (único), teléfono |
-| **Contrato** (`Lease`) | Relación inquilino ↔ unidad en el tiempo | unidad, inquilino, fecha inicio, fecha fin (nullable), renta mensual |
-| **Técnico** (`Technician`) | Persona que atiende las solicitudes | nombre, especialidad (`Plomería`, `Electricidad`, `General`), activo |
-| **Solicitud** (`MaintenanceRequest`) | Problema reportado | unidad, inquilino que reporta, técnico asignado (nullable), categoría, prioridad (`Baja`, `Media`, `Alta`, `Urgente`), estado, descripción, fecha de creación, fecha de cierre (nullable) |
-| **Visita** (`Visit`) | Cada vez que un técnico atiende una solicitud | solicitud, técnico, fecha, notas, costo |
-
-### Reglas de negocio
-
-1. Una unidad tiene **como máximo un contrato vigente** a la vez. Un contrato está vigente si la fecha actual está entre su inicio y su fin (o no tiene fin).
-2. Solo puede crear una solicitud el **inquilino con contrato vigente** en esa unidad.
-3. El estado de una solicitud avanza así: `Abierta → Asignada → EnProgreso → Cerrada`. También puede pasar a `Cancelada` desde `Abierta` o `Asignada`. Ninguna otra transición es válida.
-4. Para pasar a `Asignada` se necesita un técnico **activo**.
-5. Para pasar a `Cerrada` la solicitud debe tener **al menos una visita**. Al cerrar se guarda la fecha de cierre.
-6. Los costos de las visitas no pueden ser negativos.
-
-## Entorno incluido
-
-El repo trae un entorno Docker base. Solo necesitas [Docker](https://docs.docker.com/get-docker/); no hace falta instalar .NET ni SQL Server en tu máquina.
-
-| Servicio | Contenido | Puerto en tu máquina |
-| --- | --- | --- |
-| `db` | SQL Server 2022 (Developer) | `1433` |
-| `dev` | SDK de .NET 10, con el repo montado en `/workspace` | `8080` → `8080` del contenedor |
-
-Conexión a SQL Server:
-
-| Desde | Servidor | Usuario | Contraseña |
-| --- | --- | --- | --- |
-| El contenedor `dev` | `db,1433` | `sa` | `Dev_Passw0rd_2026` |
-| Tu máquina | `localhost,1433` | `sa` | `Dev_Passw0rd_2026` |
+Solo se necesita Docker.
 
 ```bash
-docker compose up -d          # levanta el entorno
-docker compose exec dev bash  # abre una terminal con .NET 10
-docker compose down           # lo detiene
-docker compose down -v        # lo detiene y borra los datos de SQL Server
+docker compose up -d --build
 ```
 
-- `sqlcmd` está disponible en el contenedor `db`: `docker compose exec db /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Dev_Passw0rd_2026 -C`
-- Con VS Code puedes abrir el repo dentro del contenedor `dev` desde `.devcontainer/` ("Reopen in Container").
-- Si un puerto está ocupado o quieres otra contraseña, copia `.env.example` a `.env` y cámbialo.
-- En Mac con Apple Silicon, SQL Server corre emulado (`linux/amd64`) con Docker Desktop (Rosetta activado) u OrbStack.
+Este comando levanta SQL Server y la API. Al arrancar, la API:
 
-Puedes modificar el entorno, reemplazarlo o no usarlo.
+1. Espera a que SQL Server acepte conexiones.
+2. Crea la base `MaintenanceDb` si no existe.
+3. Aplica los scripts SQL versionados (esquema, datos de prueba y trigger) y crea o actualiza los procedimientos almacenados de los reportes.
 
-## Lo que debes construir
+La primera vez tarda unos minutos porque descarga las imágenes y compila la API. Cuando termine:
 
-### 1. Base de datos
+- Swagger: <http://localhost:5000/swagger>
+- Documento OpenAPI: <http://localhost:5000/openapi/v1.json>
 
-- Crea el esquema en **SQL Server** con llaves primarias, llaves foráneas y las restricciones que consideres necesarias.
-- Usa migraciones (EF Core) o scripts SQL versionados en el repo. Lo importante es que cualquiera pueda recrear la base desde cero.
-- Puedes usar EF Core, Dapper o ADO.NET. Elige y explica por qué.
+Para ver el progreso del arranque:
 
-### 2. Poblar la base de datos
+```bash
+docker compose logs -f api
+```
 
-Crea un mecanismo de seed **reproducible** (ejecutarlo dos veces no debe duplicar datos) con, como mínimo:
+Para detenerlo, o detenerlo y borrar la base para empezar desde cero:
 
-- 3 edificios
-- 30 unidades repartidas entre los edificios
-- 20 inquilinos, con contratos vigentes y algunos ya terminados
-- 5 técnicos (al menos uno inactivo)
-- 100 solicitudes distribuidas en los últimos 6 meses, en todos los estados, con sus visitas
+```bash
+docker compose down
+docker compose down -v
+```
 
-Los datos deben ser coherentes con las reglas de negocio (por ejemplo, no debe haber solicitudes cerradas sin visitas).
+### Puertos y contraseña
 
-### 3. API
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `API_PORT` | `5000` | Puerto de la API en tu máquina |
+| `DB_PORT` | `1433` | Puerto de SQL Server en tu máquina |
+| `DB_PASSWORD` | `Dev_Passw0rd_2026` | Contraseña del usuario `sa` |
 
-API REST con documentación OpenAPI/Swagger. Endpoints mínimos:
+Si algún puerto está ocupado, copia `.env.example` a `.env` y cámbialo.
 
-**Escritura**
+### Correr la API fuera de Docker (desarrollo)
 
-| Método | Ruta | Qué hace |
-| --- | --- | --- |
-| `POST` | `/api/maintenance-requests` | Crea una solicitud. Valida las reglas 1 y 2. |
-| `POST` | `/api/maintenance-requests/{id}/visits` | Registra una visita (regla 6). |
-| `PATCH` | `/api/maintenance-requests/{id}/status` | Cambia el estado (reglas 3, 4 y 5). Si asigna técnico, lo recibe en el body. |
+Requiere el SDK de .NET 10.
 
-**Consultas (varias tablas)**
+```bash
+docker compose up -d db
+dotnet run --project src/MaintenanceApi
+```
 
-| Método | Ruta | Qué devuelve |
-| --- | --- | --- |
-| `GET` | `/api/properties/{id}/units` | Las unidades del edificio con su inquilino vigente (o vacío si está desocupada). |
-| `GET` | `/api/maintenance-requests` | Listado **paginado** con filtros opcionales por `status`, `priority`, `propertyId` y rango de fechas. Cada fila incluye edificio, número de unidad, inquilino y técnico. |
-| `GET` | `/api/tenants/{id}/history` | Contratos del inquilino (unidad y edificio) y sus solicitudes con el costo total de visitas de cada una. |
-| `GET` | `/api/reports/properties-summary?from=&to=` | Por edificio: solicitudes abiertas, cerradas, tiempo promedio de resolución en horas y costo total de visitas en el rango. |
-| `GET` | `/api/reports/technicians-workload` | Por técnico activo: solicitudes asignadas o en progreso, visitas del último mes y costo acumulado, ordenado por carga. |
+La cadena de conexión de `appsettings.json` apunta a `localhost,1433`. El contenedor `dev` de la plantilla sigue disponible con `docker compose --profile dev up -d`.
 
-Al menos **uno de los dos reportes** debe estar escrito en **SQL (T-SQL) a mano**, ya sea como consulta parametrizada, vista o procedimiento almacenado.
+## Cómo probarlo
 
-Los errores deben responder con códigos HTTP adecuados (`400`, `404`, `409`, etc.) y un cuerpo consistente.
+### Pruebas unitarias
 
-### 4. Cómo correrlo
+Cubren las reglas de negocio (transiciones de estado, contrato vigente y visitas) sin base de datos.
 
-El proyecto debe levantar con instrucciones claras en tu README. Lo ideal es que un solo `docker compose up` levante SQL Server y la API, aplique el esquema y cargue el seed. Puedes extender el `compose.yaml` incluido. Si no usas Docker, documenta los pasos exactos.
+```bash
+dotnet test
+```
 
-El entorno usa SQL Server 2022. También puedes usar la imagen `mcr.microsoft.com/mssql/server:2025-latest`.
+### Pruebas de punta a punta
 
-## Extras (opcionales)
+Con la API levantada, `scripts/smoke-test.sh` ejecuta 26 peticiones HTTP reales: las cinco consultas, el flujo completo de una solicitud y cada regla de negocio con el código de error esperado.
 
-Suman puntos solo si lo mínimo funciona correctamente.
+```bash
+bash scripts/smoke-test.sh http://localhost:5000
+```
 
-- Pruebas automatizadas (unitarias para las reglas de negocio, de integración para algún endpoint).
-- Uso de transacciones donde haya más de una escritura que deba ser atómica, y explicación de por qué.
-- Índices pensados para las consultas de los reportes, con la justificación.
-- Logging estructurado y manejo global de errores.
-- Validación de entrada con mensajes claros.
-- Pipeline de CI (por ejemplo, GitHub Actions) que compile y corra las pruebas.
+El script obtiene los identificadores que necesita de la misma API, así que no depende de IDs fijos. Requiere `curl` y `python3`.
 
-## Qué debes entregar
+### Integración continua
 
-1. Un `README.md` con: cómo correr el proyecto, cómo probar los endpoints y supuestos que hiciste.
-2. Un archivo `DECISIONES.md` breve con:
-   - Las decisiones técnicas importantes y por qué (ORM vs SQL, estructura del proyecto, etc.).
-   - Qué harías distinto con más tiempo.
-   - Si usaste herramientas de IA: para qué y qué corregiste o validaste de lo que generaron. Su uso está permitido; se evalúa el criterio sobre el resultado.
-3. Historial de commits que muestre el avance. Un único commit final resta puntos.
+`.github/workflows/ci.yml` corre en cada push a `main`: compila, ejecuta las pruebas unitarias, levanta todo con Docker Compose y ejecuta el script de punta a punta.
 
-## Evaluación
+### Flujo manual en Swagger
 
-| Criterio | Peso |
-| --- | --- |
-| Funciona: levanta con las instrucciones y los endpoints responden correctamente | 25% |
-| Modelo de datos y SQL: esquema, restricciones, consultas correctas y eficientes | 25% |
-| Reglas de negocio y manejo de errores | 20% |
-| Calidad de código: organización, nombres, legibilidad | 15% |
-| Documentación y justificación de decisiones | 15% |
+El inquilino con contrato vigente en una unidad se puede ver en `GET /api/properties/{id}/units`.
 
-Después de la entrega puede haber una sesión técnica para revisar la solución, hacer un cambio en vivo y discutir las decisiones.
+1. `POST /api/maintenance-requests`
 
-## Dudas
+   ```json
+   { "unitId": 1, "tenantId": 1, "category": "Plomería", "priority": "Alta", "description": "Fuga en el baño principal" }
+   ```
 
-Si algo no está claro, toma un supuesto razonable, documéntalo en tu README y continúa. El manejo de la ambigüedad también se evalúa.
+2. `PATCH /api/maintenance-requests/{id}/status` con `{ "status": "Asignada", "technicianId": 1 }`
+3. `PATCH /api/maintenance-requests/{id}/status` con `{ "status": "EnProgreso" }`
+4. `POST /api/maintenance-requests/{id}/visits`
+
+   ```json
+   { "visitDate": "2026-12-05T18:00:00Z", "notes": "Cambio de empaque", "cost": 450 }
+   ```
+
+   La fecha debe ser posterior a la creación de la solicitud y no estar en el futuro.
+
+5. `PATCH /api/maintenance-requests/{id}/status` con `{ "status": "Cerrada" }`
+
+## Endpoints
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `POST` | `/api/maintenance-requests` | Crea una solicitud. Valida que el inquilino tenga el único contrato vigente de la unidad. |
+| `GET` | `/api/maintenance-requests/{id}` | Detalle de una solicitud con sus visitas. |
+| `GET` | `/api/maintenance-requests` | Listado paginado. Filtros: `status`, `priority`, `propertyId`, `from`, `to`, `page`, `pageSize`. |
+| `POST` | `/api/maintenance-requests/{id}/visits` | Registra una visita. |
+| `PATCH` | `/api/maintenance-requests/{id}/status` | Cambia el estado. `technicianId` solo se usa al pasar a `Asignada`. |
+| `GET` | `/api/properties/{id}/units` | Unidades del edificio con su inquilino vigente, o `null` si está desocupada. |
+| `GET` | `/api/tenants/{id}/history` | Contratos del inquilino y sus solicitudes con el costo total de visitas. |
+| `GET` | `/api/reports/properties-summary?from=&to=` | Por edificio: solicitudes por estado, tiempo promedio de resolución y costo de visitas en el rango. |
+| `GET` | `/api/reports/technicians-workload` | Por técnico activo: solicitudes activas, visitas del último mes y costo acumulado. |
+
+### Errores
+
+Todos los errores responden con el formato estándar `ProblemDetails` (RFC 9457):
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+  "title": "Regla de negocio no cumplida",
+  "status": 409,
+  "detail": "No se puede cerrar una solicitud sin visitas registradas.",
+  "instance": "/api/maintenance-requests/12/status",
+  "traceId": "0HNQ..."
+}
+```
+
+| Código | Cuándo |
+|---|---|
+| `400` | Datos de entrada inválidos: campos faltantes, valores fuera de catálogo, costo negativo, rango de fechas invertido. Los errores de validación incluyen el detalle por campo en `errors`. |
+| `404` | El edificio, unidad, inquilino, técnico o solicitud no existe. |
+| `409` | La operación viola una regla de negocio o choca con un cambio concurrente. |
+
+## Datos de prueba
+
+`src/MaintenanceApi/Data/Sql/002_seed.sql` carga:
+
+- 3 edificios y 30 unidades (10 por edificio; la planta baja son locales).
+- 20 inquilinos y 22 contratos: 18 vigentes y 4 terminados. Dos inquilinos solo tienen contratos terminados.
+- 5 técnicos, uno de ellos inactivo.
+- 100 solicitudes de los últimos 6 meses: 45 cerradas, 15 en progreso, 15 asignadas, 15 abiertas y 10 canceladas, con 116 visitas.
+
+Las fechas se calculan relativas al momento en que corre el script, así que siempre caen dentro de los últimos 6 meses. Los datos respetan las reglas de negocio: las solicitudes las crea el inquilino con contrato vigente en esa fecha, las cerradas tienen al menos una visita y fecha de cierre posterior a su última visita, y las visitas las hace el técnico asignado. Si la base ya tiene datos, el script no inserta nada.
+
+## Supuestos
+
+- **Contrato vigente:** `StartDate <= hoy` y (`EndDate` es nulo o `EndDate >= hoy`). El último día del contrato cuenta como vigente.
+- **Fechas en UTC:** todas las fechas y horas se guardan y se devuelven en UTC. "Hoy", para los contratos, es la fecha UTC.
+- **Categoría de la solicitud:** el enunciado no define sus valores; se usan los mismos que la especialidad del técnico (Plomería, Electricidad, General).
+- **Visitas:** solo se registran en solicitudes `Asignada` o `EnProgreso`. El técnico de la visita es el asignado a la solicitud, por eso no se envía en el body. La fecha no puede ser anterior a la creación de la solicitud ni estar en el futuro. Registrar una visita no cambia el estado de la solicitud.
+- **`technicianId` al cambiar de estado:** solo se toma en cuenta al pasar a `Asignada`; en cualquier otro estado se ignora.
+- **Reporte por edificio:** devuelve un conteo por cada estado (`Abierta`, `Asignada`, `EnProgreso`, `Cerrada`, `Cancelada`) en lugar de solo "abiertas" y "cerradas", para no perder detalle. Las solicitudes se filtran por fecha de creación y las visitas por fecha de visita. El tiempo promedio de resolución considera solo las solicitudes cerradas. Sin fechas, el reporte cubre todo el historial.
+- **Reporte por técnico:** "costo acumulado" es el total histórico de las visitas del técnico. "Ordenado por carga" significa por solicitudes activas, luego por visitas del último mes y al final por nombre.
+- **Traslapes de visitas:** no se valida que un técnico tenga dos visitas al mismo tiempo, porque el modelo no incluye la duración de la visita. Ver DECISIONES.md.
+
+## Estructura
+
+```
+src/MaintenanceApi
+  Controllers   Endpoints HTTP
+  Dtos          Contratos de entrada y salida de la API
+  Services      Lógica de aplicación y acceso a datos
+  Rules         Reglas de negocio puras, sin dependencias de base de datos
+  Exceptions    Excepciones de dominio que el manejador global convierte en 400, 404 o 409
+  Middleware    Manejo global de errores
+  Models        Entidades
+  Data          DbContext, configuraciones de EF Core, DbUp y scripts SQL
+    Sql             Esquema, datos de prueba y trigger (se aplican una sola vez)
+    Sql/Procedures  Procedimientos almacenados de los reportes (se recrean en cada arranque)
+tests/MaintenanceApi.Tests   Pruebas unitarias de las reglas
+scripts/smoke-test.sh        Pruebas de punta a punta
+```
