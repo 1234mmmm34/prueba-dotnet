@@ -20,8 +20,8 @@ Este comando levanta SQL Server y la API. Al arrancar, la API:
 
 La primera vez tarda unos minutos porque descarga las imágenes y compila la API. Cuando termine:
 
-- Swagger: <http://localhost:5000/swagger>
-- Documento OpenAPI: <http://localhost:5000/openapi/v1.json>
+- Swagger: <http://localhost:5080/swagger>
+- Documento OpenAPI: <http://localhost:5080/openapi/v1.json>
 
 Para ver el progreso del arranque:
 
@@ -40,7 +40,7 @@ docker compose down -v
 
 | Variable | Valor por defecto | Uso |
 |---|---|---|
-| `API_PORT` | `5000` | Puerto de la API en tu máquina |
+| `API_PORT` | `5080` | Puerto de la API en tu máquina |
 | `DB_PORT` | `1433` | Puerto de SQL Server en tu máquina |
 | `DB_PASSWORD` | `Dev_Passw0rd_2026` | Contraseña del usuario `sa` |
 
@@ -72,7 +72,7 @@ dotnet test
 Con la API levantada, `scripts/smoke-test.sh` ejecuta 26 peticiones HTTP reales: las cinco consultas, el flujo completo de una solicitud y cada regla de negocio con el código de error esperado.
 
 ```bash
-bash scripts/smoke-test.sh http://localhost:5000
+bash scripts/smoke-test.sh http://localhost:5080
 ```
 
 El script obtiene los identificadores que necesita de la misma API, así que no depende de IDs fijos. Requiere `curl` y `python3`.

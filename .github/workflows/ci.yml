@@ -38,7 +38,7 @@ jobs:
       - name: Esperar a que la API responda
         run: |
           for attempt in $(seq 1 60); do
-            if curl -sf http://localhost:5000/openapi/v1.json > /dev/null; then
+            if curl -sf http://localhost:5080/openapi/v1.json > /dev/null; then
               echo "API disponible"
               exit 0
             fi
@@ -48,7 +48,7 @@ jobs:
           exit 1
 
       - name: Ejecutar pruebas de punta a punta
-        run: bash scripts/smoke-test.sh http://localhost:5000
+        run: bash scripts/smoke-test.sh http://localhost:5080
 
       - name: Logs de los contenedores
         if: failure()

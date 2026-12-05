@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 
-BASE_URL="${1:-http://localhost:5000}"
+BASE_URL="${1:-http://localhost:5080}"
 PASSED=0
 FAILED=0
 STATUS=""
